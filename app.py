@@ -87,14 +87,46 @@ if uploaded_file is not None:
             scaler = StandardScaler()
             X_scaled = scaler.fit_transform(ml_data)
 
-            # Apply K-Means
-            kmeans = KMeans(
-                n_clusters=3,
-                random_state=42,
-                n_init=10
-            )
+            
+# Test different numbers of clusters
+scores = {}
 
-            clusters = kmeans.fit_predict(X_scaled)
+for k in range(2, min(7, len(X_scaled))):
+    test_model = KMeans(
+        n_clusters=k,
+        random_state=42,
+        n_init=10
+    )
+
+    test_labels = test_model.fit_predict(X_scaled)
+
+    score = silhouette_score(X_scaled, test_labels)
+    scores[k] = score
+
+# Select the best cluster number
+best_k = max(scores, key=scores.get)
+
+# Train the final model
+kmeans = KMeans(
+    n_clusters=best_k,
+    random_state=42,
+    n_init=10
+)
+
+clusters = kmeans.fit_predict(X_scaled)
+
+st.subheader("Cluster Optimization")
+
+score_table = pd.DataFrame(
+    list(scores.items()),
+    columns=["Number of Clusters", "Silhouette Score"]
+)
+
+st.dataframe(score_table, use_container_width=True)
+
+st.success(f"Best number of clusters: {best_k}")
+
+            
 
             # Display cluster results
             result = df.loc[ml_data.index].copy()
@@ -102,7 +134,7 @@ if uploaded_file is not None:
 
             st.success("Machine learning clustering completed!")
 
-            st.write("Records grouped into 3 clusters.")
+            st.write(f"Records grouped into {best_k} clusters.")
 
             st.dataframe(result, use_container_width=True)
 
