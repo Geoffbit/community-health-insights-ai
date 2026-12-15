@@ -65,6 +65,94 @@ if uploaded_file is not None:
 
     st.pyplot(fig)
 
+    # MACHINE LEARNING: K-MEANS CLUSTERING
+
+    from sklearn.preprocessing import StandardScaler
+    from sklearn.cluster import KMeans
+    from sklearn.metrics import silhouette_score
+
+    st.subheader("Machine Learning: Health Data Clustering")
+
+    # Select numerical columns
+    features = df.select_dtypes(include="number").columns.tolist()
+    features = [col for col in features if col != "Cluster"]
+
+    if len(features) >= 2 and len(df) >= 3:
+
+        ml_data = df[features].dropna()
+
+        if len(ml_data) >= 3:
+
+            # Standardize the data
+            scaler = StandardScaler()
+            X_scaled = scaler.fit_transform(ml_data)
+
+            # Apply K-Means
+            kmeans = KMeans(
+                n_clusters=3,
+                random_state=42,
+                n_init=10
+            )
+
+            clusters = kmeans.fit_predict(X_scaled)
+
+            # Display cluster results
+            result = df.loc[ml_data.index].copy()
+            result["Cluster"] = clusters
+
+            st.success("Machine learning clustering completed!")
+
+            st.write("Records grouped into 3 clusters.")
+
+            st.dataframe(result, use_container_width=True)
+
+            # Visualize clusters
+            x_feature = "BMI" if "BMI" in features else features[0]
+            y_feature = (
+                "Systolic_BP"
+                if "Systolic_BP" in features
+                else features[1]
+            )
+
+            fig, ax = plt.subplots(figsize=(8, 5))
+
+            scatter = ax.scatter(
+                ml_data[x_feature],
+                ml_data[y_feature],
+                c=clusters,
+                cmap="viridis"
+            )
+
+            ax.set_xlabel(x_feature)
+            ax.set_ylabel(y_feature)
+            ax.set_title("K-Means Health Data Clusters")
+            fig.colorbar(scatter, ax=ax, label="Cluster")
+
+            st.pyplot(fig)
+
+            # Cluster summary
+            st.subheader("Cluster Characteristics")
+
+            summary = result.groupby("Cluster")[features].mean().round(2)
+
+            st.dataframe(summary, use_container_width=True)
+
+            # Evaluate clustering
+            score = silhouette_score(X_scaled, clusters)
+
+            st.metric("Silhouette Score", round(score, 3))
+
+            st.caption(
+                "Clustering identifies similarities in synthetic data. "
+                "It does not diagnose disease or establish medical risk."
+            )
+
+        else:
+            st.warning("Not enough complete records for clustering.")
+
+    else:
+        st.warning("At least two numerical columns and three records are required.")
+            
     st.download_button(
         "Download Dataset",
         df.to_csv(index=False),
