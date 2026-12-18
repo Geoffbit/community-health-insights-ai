@@ -152,3 +152,54 @@ Biochemistry graduate interested in applying artificial intelligence, machine le
 Project status: Educational prototype | Under development
 
 Disclaimer: This application is for educational and research experimentation only. It must not be used for medical diagnosis, treatment decisions or clinical risk assessment.
+
+Machine Learning Methodology
+
+1. Dataset Preparation
+
+The project uses a synthetic dataset of 500 records generated with Python and NumPy. It contains six variables:
+
+- Age
+- Body Mass Index (BMI)
+- Systolic Blood Pressure
+- Glucose
+- Physical Activity Days per Week
+- Sleep Hours
+
+The dataset was created for educational experimentation and does not contain real patient records.
+
+2. Data Exploration and Clustering
+
+Exploratory data analysis was performed using Pandas, Matplotlib, and Seaborn.
+
+K-Means clustering was applied to explore possible groupings within the dataset. Features were standardized using StandardScaler before clustering.
+
+The observed silhouette score was 0.15, indicating weak separation between clusters.
+
+3. Classification Models
+
+Three classification approaches were compared:
+
+- Dummy Classifier: Established a baseline using the most frequent class.
+- Logistic Regression: Used as a supervised learning model.
+- Random Forest: Used to compare performance with an ensemble-based model.
+
+The target variable, "Activity_Level", was derived from "Activity_Days":
+
+- 0 = Low activity (fewer than 4 days per week).
+- 1 = High activity (4 or more days per week).
+
+The input features were Age, BMI, Systolic_BP, Glucose, and Sleep_Hours.
+
+4. Model Evaluation
+
+The dataset was divided into training and testing sets using an 80:20 split. Model performance was assessed using accuracy, balanced accuracy, classification reports, confusion matrices, and five-fold cross-validation.
+
+Logistic Regression achieved the strongest results among the tested models, with a test accuracy of 62% and mean cross-validation accuracy of 59.75%.
+
+5. Interpretation and Limitations
+
+The results demonstrate a practical machine-learning workflow, rather than a validated health prediction system.
+
+Because the dataset is synthetic and the target is derived from physical activity data, the results cannot establish real-world clinical performance, medical risk, or causal relationships.
+
