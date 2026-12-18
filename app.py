@@ -7,13 +7,17 @@ import seaborn as sns
 from sklearn.preprocessing import StandardScaler
 from sklearn.cluster import KMeans
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.model_selection import train_test_split
 from sklearn.linear_model import LogisticRegression
+from sklearn.dummy import DummyClassifier
+from sklearn.pipeline import Pipeline
+from sklearn.model_selection import train_test_split, cross_validate
 from sklearn.metrics import (
     silhouette_score,
     accuracy_score,
+    balanced_accuracy_score,
     classification_report,
-    confusion_matrix
+    confusion_matrix,
+    make_scorer
 )
 
 
@@ -64,13 +68,11 @@ if uploaded_file is not None:
         ]
 
         if missing_columns:
-
             st.error(
                 f"Missing required columns: {missing_columns}"
             )
 
         elif df.empty:
-
             st.error("The uploaded dataset is empty.")
 
         else:
@@ -86,10 +88,7 @@ if uploaded_file is not None:
             col1, col2, col3 = st.columns(3)
 
             with col1:
-                st.metric(
-                    "Total Records",
-                    len(df)
-                )
+                st.metric("Total Records", len(df))
 
             with col2:
                 st.metric(
@@ -122,10 +121,7 @@ if uploaded_file is not None:
 
             fig, ax = plt.subplots(figsize=(8, 4))
 
-            ax.hist(
-                df["BMI"].dropna(),
-                bins=20
-            )
+            ax.hist(df["BMI"].dropna(), bins=20)
 
             ax.set_xlabel("BMI")
             ax.set_ylabel("Number of Records")
@@ -153,7 +149,6 @@ if uploaded_file is not None:
             plt.close(fig)
 
             # =====================================
-            # UNSUPERVISED MACHINE LEARNING
             # K-MEANS CLUSTERING
             # =====================================
 
@@ -176,9 +171,9 @@ if uploaded_file is not None:
 
                 if len(ml_data) >= 3:
 
-                    scaler = StandardScaler()
+                    cluster_scaler = StandardScaler()
 
-                    X_scaled = scaler.fit_transform(
+                    X_scaled = cluster_scaler.fit_transform(
                         ml_data
                     )
 
@@ -195,9 +190,7 @@ if uploaded_file is not None:
                             n_init=10
                         )
 
-                        labels = model.fit_predict(
-                            X_scaled
-                        )
+                        labels = model.fit_predict(X_scaled)
 
                         if len(set(labels)) >= 2:
 
@@ -210,10 +203,7 @@ if uploaded_file is not None:
 
                     if scores:
 
-                        best_k = max(
-                            scores,
-                            key=scores.get
-                        )
+                        best_k = max(scores, key=scores.get)
 
                         kmeans = KMeans(
                             n_clusters=best_k,
@@ -221,9 +211,7 @@ if uploaded_file is not None:
                             n_init=10
                         )
 
-                        clusters = kmeans.fit_predict(
-                            X_scaled
-                        )
+                        clusters = kmeans.fit_predict(X_scaled)
 
                         st.subheader("Cluster Optimization")
 
@@ -244,22 +232,15 @@ if uploaded_file is not None:
                             f"Best number of clusters: {best_k}"
                         )
 
-                        result = df.loc[
-                            ml_data.index
-                        ].copy()
-
+                        result = df.loc[ml_data.index].copy()
                         result["Cluster"] = clusters
-
-                        st.write(
-                            f"Records grouped into {best_k} clusters."
-                        )
 
                         st.dataframe(
                             result,
                             use_container_width=True
                         )
 
-                        # CLUSTER VISUALIZATION
+                        # Cluster visualization
 
                         x_feature = (
                             "BMI" if "BMI" in features
@@ -272,9 +253,7 @@ if uploaded_file is not None:
                             else features[1]
                         )
 
-                        fig, ax = plt.subplots(
-                            figsize=(8, 5)
-                        )
+                        fig, ax = plt.subplots(figsize=(8, 5))
 
                         scatter = ax.scatter(
                             ml_data[x_feature],
@@ -285,10 +264,7 @@ if uploaded_file is not None:
 
                         ax.set_xlabel(x_feature)
                         ax.set_ylabel(y_feature)
-
-                        ax.set_title(
-                            "K-Means Health Data Clusters"
-                        )
+                        ax.set_title("K-Means Health Data Clusters")
 
                         fig.colorbar(
                             scatter,
@@ -299,7 +275,7 @@ if uploaded_file is not None:
                         st.pyplot(fig)
                         plt.close(fig)
 
-                        # CLUSTER CHARACTERISTICS
+                        # Cluster characteristics
 
                         st.subheader("Cluster Characteristics")
 
@@ -331,26 +307,22 @@ if uploaded_file is not None:
                         )
 
                     else:
-
                         st.warning(
                             "Unable to identify suitable clusters."
                         )
 
                 else:
-
                     st.warning(
                         "Not enough complete records for clustering."
                     )
 
             else:
-
                 st.warning(
                     "At least two numerical features are required."
                 )
 
             # =====================================
             # SUPERVISED MACHINE LEARNING
-            # ACTIVITY CLASSIFICATION
             # =====================================
 
             st.header("Machine Learning: Activity Classification")
@@ -365,6 +337,8 @@ if uploaded_file is not None:
                     "Activity_Days"
                 ]
             ).copy()
+
+            # Create target variable
 
             ml_supervised["Activity_Level"] = (
                 ml_supervised["Activity_Days"] >= 4
@@ -389,10 +363,11 @@ if uploaded_file is not None:
 
             class_counts = y.value_counts()
 
+            # Require sufficient records for 5-fold CV
             if (
                 len(class_counts) == 2
-                and class_counts.min() >= 2
-                and len(ml_supervised) >= 10
+                and class_counts.min() >= 7
+                and len(ml_supervised) >= 30
             ):
 
                 # =====================================
@@ -410,105 +385,16 @@ if uploaded_file is not None:
                 )
 
                 # =====================================
-                # LOGISTIC REGRESSION
+                # DEFINE THREE MODELS
                 # =====================================
 
-                st.subheader("Logistic Regression")
-
-                scaler = StandardScaler()
-
-                X_train_scaled = scaler.fit_transform(
-                    X_train
-                )
-
-                X_test_scaled = scaler.transform(
-                    X_test
-                )
-
-                logistic_model = LogisticRegression(
-                    random_state=42,
-                    max_iter=1000
-                )
-
-                logistic_model.fit(
-                    X_train_scaled,
-                    y_train
-                )
-
-                logistic_predictions = (
-                    logistic_model.predict(X_test_scaled)
-                )
-
-                logistic_accuracy = accuracy_score(
-                    y_test,
-                    logistic_predictions
-                )
-
-                st.metric(
-                    "Logistic Regression Test Accuracy",
-                    f"{logistic_accuracy * 100:.1f}%"
-                )
-
-                # LOGISTIC REGRESSION REPORT
-
-                st.write(
-                    "Logistic Regression Classification Report"
-                )
-
-                logistic_report = classification_report(
-                    y_test,
-                    logistic_predictions,
-                    target_names=[
-                        "Low Activity",
-                        "High Activity"
-                    ],
-                    output_dict=True,
-                    zero_division=0
-                )
-
-                st.dataframe(
-                    pd.DataFrame(
-                        logistic_report
-                    ).transpose().round(3)
-                )
-
-                # LOGISTIC REGRESSION CONFUSION MATRIX
-
-                st.subheader(
-                    "Logistic Regression Confusion Matrix"
-                )
-
-                logistic_cm = confusion_matrix(
-                    y_test,
-                    logistic_predictions,
-                    labels=[0, 1]
-                )
-
-                fig, ax = plt.subplots(
-                    figsize=(6, 4)
-                )
-
-                sns.heatmap(
-                    logistic_cm,
-                    annot=True,
-                    fmt="d",
-                    cmap="Blues",
-                    xticklabels=["Low", "High"],
-                    yticklabels=["Low", "High"],
-                    ax=ax
-                )
-
-                ax.set_xlabel("Predicted Activity")
-                ax.set_ylabel("Actual Activity")
-
-                st.pyplot(fig)
-                plt.close(fig)
-
-                # =====================================
-                # RANDOM FOREST CLASSIFIER
-                # =====================================
-
-                st.subheader("Random Forest Classifier")
+                logistic_model = Pipeline([
+                    ("scaler", StandardScaler()),
+                    ("classifier", LogisticRegression(
+                        random_state=42,
+                        max_iter=1000
+                    ))
+                ])
 
                 rf_model = RandomForestClassifier(
                     n_estimators=100,
@@ -516,105 +402,64 @@ if uploaded_file is not None:
                     class_weight="balanced"
                 )
 
-                rf_model.fit(
-                    X_train,
-                    y_train
+                dummy_model = DummyClassifier(
+                    strategy="most_frequent"
                 )
 
-                rf_predictions = rf_model.predict(
-                    X_test
-                )
+                models = {
+                    "Dummy Baseline": dummy_model,
+                    "Logistic Regression": logistic_model,
+                    "Random Forest": rf_model
+                }
 
-                rf_accuracy = accuracy_score(
-                    y_test,
-                    rf_predictions
-                )
+                # =====================================
+                # TRAIN AND TEST MODELS
+                # =====================================
 
-                st.metric(
-                    "Random Forest Test Accuracy",
-                    f"{rf_accuracy * 100:.1f}%"
-                )
+                st.subheader("Model Performance")
 
-                # RANDOM FOREST REPORT
+                predictions = {}
+                evaluation_results = []
 
-                st.write(
-                    "Random Forest Classification Report"
-                )
+                for name, model in models.items():
 
-                rf_report = classification_report(
-                    y_test,
-                    rf_predictions,
-                    target_names=[
-                        "Low Activity",
-                        "High Activity"
-                    ],
-                    output_dict=True,
-                    zero_division=0
+                    model.fit(X_train, y_train)
+
+                    pred = model.predict(X_test)
+
+                    predictions[name] = pred
+
+                    acc = accuracy_score(y_test, pred)
+
+                    balanced_acc = balanced_accuracy_score(
+                        y_test,
+                        pred
+                    )
+
+                    evaluation_results.append({
+                        "Model": name,
+                        "Accuracy (%)": round(acc * 100, 2),
+                        "Balanced Accuracy (%)": round(
+                            balanced_acc * 100, 2
+                        )
+                    })
+
+                comparison = pd.DataFrame(
+                    evaluation_results
                 )
 
                 st.dataframe(
-                    pd.DataFrame(
-                        rf_report
-                    ).transpose().round(3)
-                )
-
-                # RANDOM FOREST CONFUSION MATRIX
-
-                st.subheader(
-                    "Random Forest Confusion Matrix"
-                )
-
-                rf_cm = confusion_matrix(
-                    y_test,
-                    rf_predictions,
-                    labels=[0, 1]
-                )
-
-                fig, ax = plt.subplots(
-                    figsize=(6, 4)
-                )
-
-                sns.heatmap(
-                    rf_cm,
-                    annot=True,
-                    fmt="d",
-                    cmap="Greens",
-                    xticklabels=["Low", "High"],
-                    yticklabels=["Low", "High"],
-                    ax=ax
-                )
-
-                ax.set_xlabel("Predicted Activity")
-                ax.set_ylabel("Actual Activity")
-
-                st.pyplot(fig)
-                plt.close(fig)
-
-                # =====================================
-                # MODEL COMPARISON
-                # =====================================
-
-                st.subheader("Model Performance Comparison")
-
-                comparison = pd.DataFrame({
-                    "Model": [
-                        "Logistic Regression",
-                        "Random Forest"
-                    ],
-                    "Accuracy (%)": [
-                        logistic_accuracy * 100,
-                        rf_accuracy * 100
-                    ]
-                })
-
-                st.dataframe(
-                    comparison.round(2),
+                    comparison,
                     use_container_width=True
                 )
 
-                fig, ax = plt.subplots(
-                    figsize=(8, 4)
-                )
+                # =====================================
+                # ACCURACY COMPARISON CHART
+                # =====================================
+
+                st.subheader("Model Accuracy Comparison")
+
+                fig, ax = plt.subplots(figsize=(9, 4))
 
                 ax.bar(
                     comparison["Model"],
@@ -622,13 +467,148 @@ if uploaded_file is not None:
                 )
 
                 ax.set_ylabel("Accuracy (%)")
-                ax.set_title("Model Accuracy Comparison")
                 ax.set_ylim(0, 100)
+                ax.set_title("Test Accuracy Comparison")
+
+                plt.xticks(rotation=15)
 
                 st.pyplot(fig)
                 plt.close(fig)
 
-                # FEATURE IMPORTANCE
+                # =====================================
+                # CLASSIFICATION REPORTS
+                # =====================================
+
+                for name in [
+                    "Logistic Regression",
+                    "Random Forest"
+                ]:
+
+                    st.subheader(
+                        f"{name} Classification Report"
+                    )
+
+                    report = classification_report(
+                        y_test,
+                        predictions[name],
+                        target_names=[
+                            "Low Activity",
+                            "High Activity"
+                        ],
+                        output_dict=True,
+                        zero_division=0
+                    )
+
+                    st.dataframe(
+                        pd.DataFrame(report)
+                        .transpose()
+                        .round(3)
+                    )
+
+                # =====================================
+                # CONFUSION MATRICES
+                # =====================================
+
+                for name in [
+                    "Logistic Regression",
+                    "Random Forest"
+                ]:
+
+                    st.subheader(
+                        f"{name} Confusion Matrix"
+                    )
+
+                    cm = confusion_matrix(
+                        y_test,
+                        predictions[name],
+                        labels=[0, 1]
+                    )
+
+                    fig, ax = plt.subplots(figsize=(6, 4))
+
+                    sns.heatmap(
+                        cm,
+                        annot=True,
+                        fmt="d",
+                        cmap="Blues",
+                        xticklabels=["Low", "High"],
+                        yticklabels=["Low", "High"],
+                        ax=ax
+                    )
+
+                    ax.set_xlabel("Predicted Activity")
+                    ax.set_ylabel("Actual Activity")
+
+                    st.pyplot(fig)
+                    plt.close(fig)
+
+                # =====================================
+                # 5-FOLD CROSS-VALIDATION
+                # =====================================
+
+                st.header("Cross-Validation")
+
+                st.write(
+                    "Each model is evaluated across five "
+                    "training-data folds."
+                )
+
+                cv_results = []
+
+                scoring = {
+                    "accuracy": "accuracy",
+                    "balanced_accuracy": make_scorer(
+                        balanced_accuracy_score
+                    )
+                }
+
+                for name, model in models.items():
+
+                    cv_scores = cross_validate(
+                        model,
+                        X_train,
+                        y_train,
+                        cv=5,
+                        scoring=scoring,
+                        return_train_score=False
+                    )
+
+                    acc_scores = (
+                        cv_scores["test_accuracy"] * 100
+                    )
+
+                    balanced_scores = (
+                        cv_scores["test_balanced_accuracy"] * 100
+                    )
+
+                    cv_results.append({
+                        "Model": name,
+                        "Mean Accuracy (%)": round(
+                            acc_scores.mean(), 2
+                        ),
+                        "Accuracy Std (%)": round(
+                            acc_scores.std(), 2
+                        ),
+                        "Mean Balanced Accuracy (%)": round(
+                            balanced_scores.mean(), 2
+                        )
+                    })
+
+                cv_table = pd.DataFrame(cv_results)
+
+                st.dataframe(
+                    cv_table,
+                    use_container_width=True
+                )
+
+                st.caption(
+                    "Cross-validation uses training data only. "
+                    "The held-out test set is kept separate."
+                )
+
+                # =====================================
+                # RANDOM FOREST FEATURE IMPORTANCE
+                # =====================================
 
                 st.subheader("Random Forest Feature Importance")
 
@@ -645,9 +625,7 @@ if uploaded_file is not None:
                     use_container_width=True
                 )
 
-                fig, ax = plt.subplots(
-                    figsize=(8, 4)
-                )
+                fig, ax = plt.subplots(figsize=(8, 4))
 
                 ax.barh(
                     importance["Feature"],
@@ -655,25 +633,24 @@ if uploaded_file is not None:
                 )
 
                 ax.set_xlabel("Importance")
-                ax.set_title("Feature Importance")
-
+                ax.set_title("Random Forest Feature Importance")
                 ax.invert_yaxis()
 
                 st.pyplot(fig)
                 plt.close(fig)
 
                 st.caption(
-                    "Both classifiers are educational demonstrations "
-                    "using synthetic data. Their results are not "
-                    "validated health predictions."
+                    "These models are educational demonstrations "
+                    "using synthetic data. They are not validated "
+                    "health or clinical prediction systems."
                 )
 
             else:
 
                 st.warning(
-                    "The classification model needs at least 10 "
-                    "complete records and at least two records "
-                    "in each activity category."
+                    "The classification and 5-fold cross-validation "
+                    "require at least 30 complete records and at "
+                    "least 7 records in each activity category."
                 )
 
             # =====================================
