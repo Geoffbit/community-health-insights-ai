@@ -1,3 +1,18 @@
+Future Improvements
+
+- [ ] Test the application with ethically sourced, real-world anonymized health datasets.
+- [ ] Explore additional machine-learning algorithms.
+- [ ] Improve model performance through feature engineering and hyperparameter tuning.
+- [ ] Add interactive filters for exploring health indicators.
+- [ ] Improve data quality checks and missing-value handling.
+- [ ] Investigate explainable AI techniques to make model predictions easier to interpret.
+- [ ] Explore responsible applications of AI in community health research.
+
+Project Status
+
+Current stage: Educational prototype.
+
+This project is under active development as part of my journey into biomedical data science and artificial intelligence.
 Community Health Insights AI 🏥
 
 An educational machine-learning and community health data analytics dashboard built with Python and Streamlit.
