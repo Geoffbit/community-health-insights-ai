@@ -4,10 +4,16 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
 
+
 from sklearn.preprocessing import StandardScaler
 from sklearn.cluster import KMeans
-from sklearn.metrics import silhouette_score
-
+from sklearn.metrics import silhouette_scorefrom sklearn.model_selection import train_test_split
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import (
+    accuracy_score,
+    classification_report,
+    confusion_matrix
+)
 st.set_page_config(
     page_title="Community Health Insights AI",
     page_icon="🏥",
@@ -187,7 +193,113 @@ if uploaded_file is not None:
                 "Clustering identifies similarities in synthetic data. "
                 "It does not diagnose disease or establish medical risk."
             )
+          
+            # SUPERVISED MACHINE LEARNING
 
+            st.subheader("Activity Classification Model")
+
+            # Create demonstration target
+            ml_supervised = df.dropna(
+                subset=[
+                    "Age", "BMI", "Systolic_BP",
+                    "Glucose", "Sleep_Hours", "Activity_Days"
+                ]
+            ).copy()
+
+            ml_supervised["Activity_Level"] = (
+                ml_supervised["Activity_Days"] >= 4
+            ).astype(int)
+
+            # Select input features
+            X = ml_supervised[
+                ["Age", "BMI", "Systolic_BP", "Glucose", "Sleep_Hours"]
+            ]
+
+            y = ml_supervised["Activity_Level"]
+
+            st.write("Target: 0 = Low activity, 1 = High activity.")
+             
+            # Split data into training and testing sets
+            X_train, X_test, y_train, y_test = train_test_split(
+                X,
+                y,
+                test_size=0.2,
+                random_state=42,
+                stratify=y
+            )
+
+            # Standardize input features
+            scaler = StandardScaler()
+
+            X_train_scaled = scaler.fit_transform(X_train)
+            X_test_scaled = scaler.transform(X_test)
+
+            # Train Logistic Regression
+            classifier = LogisticRegression(
+                random_state=42,
+                max_iter=1000
+            )
+
+            classifier.fit(X_train_scaled, y_train)
+
+            # Generate predictions
+            predictions = classifier.predict(X_test_scaled)
+
+            # Evaluate model
+            accuracy = accuracy_score(y_test, predictions)
+
+            st.subheader("Model Performance")
+
+            st.metric(
+                "Test Accuracy",
+                f"{accuracy * 100:.1f}%"
+            )
+
+            st.write("Classification Report")
+
+            report = classification_report(
+                y_test,
+                predictions,
+                target_names=["Low Activity", "High Activity"],
+                output_dict=True,
+                zero_division=0
+            )
+
+            st.dataframe(
+                pd.DataFrame(report).transpose().round(3)
+            )
+
+            # Confusion Matrix
+            st.subheader("Confusion Matrix")
+
+            cm = confusion_matrix(
+                y_test,
+                predictions,
+                labels=[0, 1]
+            )
+
+            fig, ax = plt.subplots(figsize=(6, 4))
+
+            sns.heatmap(
+                cm,
+                annot=True,
+                fmt="d",
+                cmap="Blues",
+                xticklabels=["Low", "High"],
+                yticklabels=["Low", "High"],
+                ax=ax
+            )
+
+            ax.set_xlabel("Predicted Activity")
+            ax.set_ylabel("Actual Activity")
+
+            st.pyplot(fig)
+
+            st.caption(
+                "Educational classification using synthetic data. "
+                "Not a validated health or clinical prediction model."
+            )
+            
         else:
             st.warning("Not enough complete records for clustering.")
 
