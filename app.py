@@ -88,20 +88,44 @@ if uploaded_file is not None:
             X_scaled = scaler.fit_transform(ml_data)
 
             
-# Test different numbers of clusters
-scores = {}
 
-for k in range(2, min(7, len(X_scaled))):
-    test_model = KMeans(
-        n_clusters=k,
-        random_state=42,
-        n_init=10
-    )
+            # Test different numbers of clusters
+            scores = {}
 
-    test_labels = test_model.fit_predict(X_scaled)
+            for k in range(2, min(7, len(X_scaled))):
+                test_model = KMeans(
+                    n_clusters=k,
+                    random_state=42,
+                    n_init=10
+                )
 
-    score = silhouette_score(X_scaled, test_labels)
-    scores[k] = score
+                test_labels = test_model.fit_predict(X_scaled)
+                score = silhouette_score(X_scaled, test_labels)
+                scores[k] = score
+
+            # Select the best cluster number
+            best_k = max(scores, key=scores.get)
+
+            # Train the final model
+            kmeans = KMeans(
+                n_clusters=best_k,
+                random_state=42,
+                n_init=10
+            )
+
+            clusters = kmeans.fit_predict(X_scaled)
+
+            st.subheader("Cluster Optimization")
+
+            score_table = pd.DataFrame(
+                list(scores.items()),
+                columns=["Number of Clusters", "Silhouette Score"]
+            )
+
+            st.dataframe(score_table, use_container_width=True)
+
+            st.success(f"Best number of clusters: {best_k}")
+
 
 # Select the best cluster number
 best_k = max(scores, key=scores.get)
