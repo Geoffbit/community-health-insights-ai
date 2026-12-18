@@ -4,6 +4,10 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
 
+from sklearn.preprocessing import StandardScaler
+from sklearn.cluster import KMeans
+from sklearn.metrics import silhouette_score
+
 st.set_page_config(
     page_title="Community Health Insights AI",
     page_icon="🏥",
@@ -39,9 +43,9 @@ if uploaded_file is not None:
         st.metric("Average BMI", round(df["BMI"].mean(), 1))
 
     st.subheader("Health Data")
-
     st.dataframe(df, use_container_width=True)
 
+    # BMI Distribution
     st.subheader("BMI Distribution")
 
     fig, ax = plt.subplots(figsize=(8, 4))
@@ -49,9 +53,9 @@ if uploaded_file is not None:
     ax.set_xlabel("BMI")
     ax.set_ylabel("Number of Records")
     ax.set_title("BMI Distribution")
-
     st.pyplot(fig)
 
+    # Correlation Heatmap
     st.subheader("Correlation Heatmap")
 
     fig, ax = plt.subplots(figsize=(9, 6))
@@ -65,15 +69,9 @@ if uploaded_file is not None:
 
     st.pyplot(fig)
 
-    # MACHINE LEARNING: K-MEANS CLUSTERING
-
-    from sklearn.preprocessing import StandardScaler
-    from sklearn.cluster import KMeans
-    from sklearn.metrics import silhouette_score
-
+    # MACHINE LEARNING: K-MEANS
     st.subheader("Machine Learning: Health Data Clustering")
 
-    # Select numerical columns
     features = df.select_dtypes(include="number").columns.tolist()
     features = [col for col in features if col != "Cluster"]
 
@@ -83,16 +81,15 @@ if uploaded_file is not None:
 
         if len(ml_data) >= 3:
 
-            # Standardize the data
+            # Standardize data
             scaler = StandardScaler()
             X_scaled = scaler.fit_transform(ml_data)
 
-            
-
-            # Test different numbers of clusters
+            # Test different cluster numbers
             scores = {}
 
             for k in range(2, min(7, len(X_scaled))):
+
                 test_model = KMeans(
                     n_clusters=k,
                     random_state=42,
@@ -100,13 +97,18 @@ if uploaded_file is not None:
                 )
 
                 test_labels = test_model.fit_predict(X_scaled)
-                score = silhouette_score(X_scaled, test_labels)
+
+                score = silhouette_score(
+                    X_scaled,
+                    test_labels
+                )
+
                 scores[k] = score
 
-            # Select the best cluster number
+            # Select best cluster number
             best_k = max(scores, key=scores.get)
 
-            # Train the final model
+            # Train final model
             kmeans = KMeans(
                 n_clusters=best_k,
                 random_state=42,
@@ -126,33 +128,7 @@ if uploaded_file is not None:
 
             st.success(f"Best number of clusters: {best_k}")
 
-
-# Select the best cluster number
-best_k = max(scores, key=scores.get)
-
-# Train the final model
-kmeans = KMeans(
-    n_clusters=best_k,
-    random_state=42,
-    n_init=10
-)
-
-clusters = kmeans.fit_predict(X_scaled)
-
-st.subheader("Cluster Optimization")
-
-score_table = pd.DataFrame(
-    list(scores.items()),
-    columns=["Number of Clusters", "Silhouette Score"]
-)
-
-st.dataframe(score_table, use_container_width=True)
-
-st.success(f"Best number of clusters: {best_k}")
-
-            
-
-            # Display cluster results
+            # Display results
             result = df.loc[ml_data.index].copy()
             result["Cluster"] = clusters
 
@@ -164,6 +140,7 @@ st.success(f"Best number of clusters: {best_k}")
 
             # Visualize clusters
             x_feature = "BMI" if "BMI" in features else features[0]
+
             y_feature = (
                 "Systolic_BP"
                 if "Systolic_BP" in features
@@ -182,7 +159,12 @@ st.success(f"Best number of clusters: {best_k}")
             ax.set_xlabel(x_feature)
             ax.set_ylabel(y_feature)
             ax.set_title("K-Means Health Data Clusters")
-            fig.colorbar(scatter, ax=ax, label="Cluster")
+
+            fig.colorbar(
+                scatter,
+                ax=ax,
+                label="Cluster"
+            )
 
             st.pyplot(fig)
 
@@ -193,10 +175,13 @@ st.success(f"Best number of clusters: {best_k}")
 
             st.dataframe(summary, use_container_width=True)
 
-            # Evaluate clustering
-            score = silhouette_score(X_scaled, clusters)
+            # Model evaluation
+            final_score = silhouette_score(X_scaled, clusters)
 
-            st.metric("Silhouette Score", round(score, 3))
+            st.metric(
+                "Silhouette Score",
+                round(final_score, 3)
+            )
 
             st.caption(
                 "Clustering identifies similarities in synthetic data. "
@@ -208,7 +193,8 @@ st.success(f"Best number of clusters: {best_k}")
 
     else:
         st.warning("At least two numerical columns and three records are required.")
-            
+
+    # Download dataset
     st.download_button(
         "Download Dataset",
         df.to_csv(index=False),
@@ -219,4 +205,6 @@ st.success(f"Best number of clusters: {best_k}")
 else:
     st.info("Please upload your community_health_data.csv file.")
 
-st.caption("Educational prototype using synthetic data. Not for medical diagnosis.")
+st.caption(
+    "Educational prototype using synthetic data. Not for medical diagnosis."
+)
