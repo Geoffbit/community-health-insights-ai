@@ -15,6 +15,11 @@ Current stage: Educational prototype.
 This project is under active development as part of my journey into biomedical data science and artificial intelligence.
 Community Health Insights AI 🏥
 
+## 🚀 Live Demo
+
+Try Community Health Insights AI here:
+
+[Launch the Live Application](https://community-health-insights-ai.streamlit.app)
 An educational machine-learning and community health data analytics dashboard built with Python and Streamlit.
 
 1. Project Overview
